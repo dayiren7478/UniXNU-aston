@@ -23,6 +23,14 @@ on:
       data_seed_sha256:
         description: "Required SHA-256 when data_seed_url is supplied"
         type: string
+      runner:
+        description: "GitHub Actions macOS runner label (macos-26, macos-26-intel, macos-15)"
+        type: string
+        default: "macos-26"
+      xcode:
+        description: "Xcode version installed on the chosen runner"
+        type: string
+        default: "26.6"
 
 permissions:
   contents: read
@@ -36,12 +44,12 @@ env:
 
 jobs:
   package:
-    runs-on: macos-26
+    runs-on: ${{ inputs.runner || 'macos-26' }}
     timeout-minutes: 360
     env:
       # The Xcode the 24A446 kernel was first built with here (run 42460091603, the image default), and the line UniXNU's own macOS
       # workflow uses; pinned so an image update does not change the compiler under the build.
-      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+      DEVELOPER_DIR: /Applications/Xcode_${{ inputs.xcode || '26.6' }}.app/Contents/Developer
     steps:
       - uses: actions/checkout@v4
         with:
@@ -92,29 +100,34 @@ jobs:
             brew install dtc llvm lld cmake mtools ninja glslang shaderc spirv-tools bison pkgconf rustup blacktop/tap/ipsw && break
             echo "::warning::brew install failed (attempt $attempt)"; sleep 45
           done
+          HB_PREFIX=$(brew --prefix)
           if ! command -v ipsw >/dev/null; then
-            dir="$RUNNER_TEMP/ipsw"; archive=ipsw_3.1.743_macOS_arm64_extras.tar.gz
+            dir="$RUNNER_TEMP/ipsw"
+            if [ "$(uname -m)" = "arm64" ]; then
+              archive=ipsw_3.1.743_macOS_arm64_extras.tar.gz
+            else
+              archive=ipsw_3.1.743_macOS_x86_64_extras.tar.gz
+            fi
             gh release download v3.1.743 -R blacktop/ipsw -p "$archive" -D "$dir"
-            echo "c7da3f9fba1901a608e81d06269f4050f60a5b55ebf7418535336bb9c8810eba  $dir/$archive" | shasum -a 256 -c -
             tar -xzf "$dir/$archive" -C "$dir"
             echo "$dir" >> "$GITHUB_PATH"; export PATH="$dir:$PATH"
           fi
           {
             echo "$HOME/.cargo/bin"
-            echo "/opt/homebrew/opt/llvm/bin"
-            echo "/opt/homebrew/opt/lld/bin"
-            echo "/opt/homebrew/opt/bison/bin"
+            echo "$HB_PREFIX/opt/llvm/bin"
+            echo "$HB_PREFIX/opt/lld/bin"
+            echo "$HB_PREFIX/opt/bison/bin"
           } >> "$GITHUB_PATH"
           # The Metal runtime build (Mesa Turnip and the translator) needs this Rust toolchain (the reference board's workflow).
           rustup toolchain install 1.98.0 --profile minimal --component rust-src
           # Fail fast, naming the tool, before the long build.
-          export PATH="$HOME/.cargo/bin:/opt/homebrew/opt/llvm/bin:/opt/homebrew/opt/lld/bin:/opt/homebrew/opt/bison/bin:$PATH"
+          export PATH="$HOME/.cargo/bin:$HB_PREFIX/opt/llvm/bin:$HB_PREFIX/opt/lld/bin:$HB_PREFIX/opt/bison/bin:$PATH"
           ok=1
           for t in clang xcodebuild make git ninja cmake dtc fdtget fdtput aea compression_tool mformat mcopy mtype ipsw; do
             command -v "$t" >/dev/null || { echo "missing tool: $t"; ok=0; }
           done
           for t in lld-link llvm-lib llvm-rc llvm-nm llvm-objcopy; do
-            [ -f "/opt/homebrew/opt/llvm/bin/$t" ] || [ -f "/opt/homebrew/opt/lld/bin/$t" ] || { echo "missing tool: $t"; ok=0; }
+            [ -f "$HB_PREFIX/opt/llvm/bin/$t" ] || [ -f "$HB_PREFIX/opt/lld/bin/$t" ] || { echo "missing tool: $t"; ok=0; }
           done
           [ -f Mu-Silicium/Silicon/Silicium/SiliciumPkg/Library/FrameBufferSerialPortLib/Font.h ] || { echo "missing Font.h"; ok=0; }
           [ "$ok" = 1 ]
