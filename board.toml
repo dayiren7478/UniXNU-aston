@@ -21,8 +21,8 @@ os_profile = "ios-27.0.1-24A446"
 # name userdata-root.img; it is written to unixnu, never to userdata.
 [userdata]
 partition = "unixnu"
-first_lba = 115424000
-last_lba = 123812607
+first_lba = 52943616
+last_lba = 61332223
 lba_bytes = 4096
 
 [kernel]

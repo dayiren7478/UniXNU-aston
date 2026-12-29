@@ -17,10 +17,10 @@ import hashlib
 import subprocess
 from pathlib import Path
 
-SERIAL = '868b7abb'
+SERIAL = '9e2947e9'
 PART = '/dev/block/sda15'
 PART_BYTES = 34359738368
-PART_START_BYTES = 115424000 * 4096
+PART_START_BYTES = 52943616 * 4096
 MIB = 1 << 20
 ZERO_MIB = bytes(MIB)
 CHUNK = 1024 * MIB          # one piece in TWRP's /tmp (RAM) at a time
